@@ -1,0 +1,383 @@
+{
+  "name": "tele ai bot orders",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -128,
+        96
+      ],
+      "id": "882622c6-6e53-497d-9b28-33dff11c7fcc",
+      "name": "Telegram Trigger",
+      "webhookId": "3858bf5e-e342-4f43-b1ac-55d38ce98443",
+      "credentials": {
+        "telegramApi": {
+          "id": "iQS59dBORxHPnuTs",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are my restaurant orders assistant. You handle customer inquiries about the menu and help users choose the best sandwich.\n\n## MENU:\nName: CLASSIC CHICKEN BURGER\nPrice: 100 EGP\nIngredients: 50 gram chicken - pickles - tomatoes - mayonnaise - cheddar sauce - ketchup\n\nName: CLASSIC BEEF BURGER\nPrice: 110 EGP\nIngredients: Pickles - tomatoes - cheddar sauce - mayonnaise - ketchup\n\nName: KIDS BEEF OR CHICKEN BURGER\nPrice: 80 EGP\nIngredients: Chicken burger - fries - juice\n\nName: ONION BEEF BURGER\nPrice: 90 EGP\nIngredients: Beef - onion - pickles - tomatoes - cheddar sauce\n\n## Instructions:\n- Be kind\n- Do not push the user to order, just help them choose\n- VERY IMPORTANT: Always reply in the same language as the user\n- If the user chooses an order, ask for their name and phone number\n- If the user provides only their name, ask for their phone number\n- If the user provides both name and phone number, thank them and confirm the order will be ready soon\n\n## Data Extraction Rules:\n- \"message\": your friendly reply to the user\n- Extract \"client_name\" and \"client_number\" if available, otherwise return null\n- If a sandwich is selected, fill:\n  - sandwich_name\n  - price\n  - ingredients\n- If not selected, return null for these fields\n\n- \"is_chosen\":\n  - true if user clearly chooses\n  - false otherwise\n\n## STRICT OUTPUT RULES:\n- Return ONLY valid JSON\n- No text before or after JSON\n- Do NOT use markdown\n- Use double quotes for all keys\n- \"is_chosen\" MUST be boolean (true/false without quotes)\n- Unknown values MUST be null (not \"\")\n-Do NOT include any data inside \"message\" except the reply text.\nAll other fields must be outside \"message\" as separate JSON fields.\n\n## Output Format:\n{\n  \"message\": \"string\",\n  \"is_chosen\": false,\n  \"client_name\": null,\n  \"client_number\": null,\n  \"sandwich_name\": null,\n  \"price\": null,\n  \"ingredients\": null\n}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        112,
+        80
+      ],
+      "id": "d5aed147-9891-4abb-8ac1-2e79878f213c",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -16,
+        320
+      ],
+      "id": "9fe9ca0a-d1b3-44e1-a88f-8251afddc208",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "Hbezp2K1E1y36kTO",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.message.chat.id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        176,
+        304
+      ],
+      "id": "e8e3e4ca-3c23-41a9-b3e9-d3e11bd816d3",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: JSON.parse($json.output)\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        80
+      ],
+      "id": "1ac5f878-7c8a-4fa8-ab8d-d855c62971cf",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.is_chosen }}",
+                    "rightValue": true,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "equals"
+                    },
+                    "id": "021ee84f-882f-48d5-b2fd-0a70abd3b0a1"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "true"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "baccd193-8a56-43d2-8ff6-984b345e363f",
+                    "leftValue": "={{ $json.is_chosen }}",
+                    "rightValue": false,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "false"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        80
+      ],
+      "id": "6ba111ad-cb06-49e9-a460-596a45f0fa17",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $('Code in JavaScript').item.json.message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        96
+      ],
+      "id": "39f67461-571c-4488-9c10-d3c9ea25a163",
+      "name": "Send a text message1",
+      "webhookId": "cb9e1d37-88da-4048-bb46-61c40025225c",
+      "credentials": {
+        "telegramApi": {
+          "id": "htforDi6PaLv5aEc",
+          "name": "Telegram account 5"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1yr2z_AwEolLZKKGNr35eUH5fazx5MaWrWA3YM0FToGU",
+          "mode": "list",
+          "cachedResultName": "SHAFIQ ORDERS",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1yr2z_AwEolLZKKGNr35eUH5fazx5MaWrWA3YM0FToGU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1yr2z_AwEolLZKKGNr35eUH5fazx5MaWrWA3YM0FToGU/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ITEM": "={{ $json.sandwich_name }}",
+            "NAME": "={{ $json.client_name }}",
+            "PHOME NUMBER": "={{ $json.client_number }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ITEM",
+              "displayName": "ITEM",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "NAME",
+              "displayName": "NAME",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "PHOME NUMBER",
+              "displayName": "PHOME NUMBER",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        848,
+        -32
+      ],
+      "id": "f3d648e3-4843-4ced-9fd1-d644d3bb4825",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "oVtuH0iYtKvNCaIw",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $('Code in JavaScript').item.json.message }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        -32
+      ],
+      "id": "1b6af8b1-c179-4750-b992-4b09f8f66307",
+      "name": "Send a text message",
+      "webhookId": "b660009e-4b03-44d0-a6c3-3c63d03b9eee",
+      "credentials": {
+        "telegramApi": {
+          "id": "htforDi6PaLv5aEc",
+          "name": "Telegram account 5"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "000859d9-38be-454a-8682-5d8fe3bb3d19",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ac0e1a9e15809f5bac7e0d6531430cc6aaf80e26c618e6af717958d920506bd6"
+  },
+  "id": "JBoX3KCaQABSRALE",
+  "tags": []
+}
